@@ -1,3 +1,7 @@
+/**
+ * CDP connection manager — singleton client with exponential backoff reconnection.
+ * All chart operations flow through evaluate() which executes JS in the TradingView Electron renderer.
+ */
 import CDP from 'chrome-remote-interface';
 
 let client = null;
@@ -5,9 +9,9 @@ let targetInfo = null;
 const CDP_HOST = 'localhost';
 const CDP_PORT = 9222;
 const MAX_RETRIES = 5;
-const BASE_DELAY = 500;
+const BASE_DELAY = 500; // Exponential backoff: 500ms → 1s → 2s → 4s → 8s (capped at 30s)
 
-// Known direct API paths discovered via live probing (see PROBE_RESULTS.md)
+// Reverse-engineered internal API paths — may break across TradingView Desktop updates
 const KNOWN_PATHS = {
   chartApi: 'window.TradingViewApi._activeChartWidgetWV.value()',
   chartWidgetCollection: 'window.TradingViewApi._chartWidgetCollection',
@@ -31,7 +35,7 @@ export { KNOWN_PATHS };
 export async function getClient() {
   if (client) {
     try {
-      // Quick liveness check
+      // Liveness probe — evaluate trivial expression to verify CDP session is still alive
       await client.Runtime.evaluate({ expression: '1', returnByValue: true });
       return client;
     } catch {
@@ -71,7 +75,7 @@ export async function connect() {
 async function findChartTarget() {
   const resp = await fetch(`http://${CDP_HOST}:${CDP_PORT}/json/list`);
   const targets = await resp.json();
-  // Prefer targets with tradingview.com/chart in the URL
+  // Priority: /chart URL first (active chart), any TV page as fallback (e.g. screener, homepage)
   return targets.find(t => t.type === 'page' && /tradingview\.com\/chart/i.test(t.url))
     || targets.find(t => t.type === 'page' && /tradingview/i.test(t.url))
     || null;
@@ -114,9 +118,9 @@ export async function disconnect() {
 }
 
 // --- Direct API path helpers ---
-// Each returns the STRING expression path after verifying it exists.
-// Callers use the returned string in their own evaluate() calls.
 
+/** Returns the JS expression STRING (not the value) after verifying the path resolves.
+ *  Callers embed the returned string in their own evaluate() calls. */
 async function verifyAndReturn(path, name) {
   const exists = await evaluate(`typeof (${path}) !== 'undefined' && (${path}) !== null`);
   if (!exists) {

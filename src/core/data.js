@@ -1,13 +1,22 @@
 /**
- * Core data access logic.
+ * Core data access — reads OHLCV bars, indicator values, strategy results, DOM book,
+ * and Pine Script graphics (lines, labels, tables, boxes) from the live chart.
+ *
+ * Pine graphics path: study._graphics._primitivesCollection.{dwglines|dwglabels|dwgtablecells|dwgboxes}
+ * These internal structures hold drawing primitives created by Pine's line.new(), label.new(), etc.
  */
 import { evaluate, evaluateAsync, KNOWN_PATHS } from '../connection.js';
 
 const MAX_OHLCV_BARS = 500;
-const MAX_TRADES = 20;
+const MAX_TRADES = 20; // Cap trade list to avoid context bloat in MCP responses
 const CHART_API = KNOWN_PATHS.chartApi;
 const BARS_PATH = KNOWN_PATHS.mainSeriesBars;
 
+/**
+ * Builds a JS expression to extract Pine drawing primitives from all visible studies.
+ * Navigates: dataSources → study._graphics._primitivesCollection → {collectionName}.get(mapKey)
+ * The double .get() pattern (outer map → inner map → primitives) mirrors TV's internal Map<string, Map<boolean, Collection>> structure.
+ */
 function buildGraphicsJS(collectionName, mapKey, filter) {
   return `
     (function() {
@@ -40,6 +49,7 @@ function buildGraphicsJS(collectionName, mapKey, filter) {
               }
             }
           } catch(e) {}
+          // Table cells use a different inner key in some TV versions — try 'tableCells' as fallback
           if (items.length === 0 && '${collectionName}' === 'dwgtablecells') {
             try {
               var tcOuter = pc.dwgtablecells;
@@ -59,6 +69,7 @@ function buildGraphicsJS(collectionName, mapKey, filter) {
   `;
 }
 
+/** Reads price bars directly from TV's internal bar array. Bar format: [time, open, high, low, close, volume]. */
 export async function getOhlcv({ count, summary } = {}) {
   const limit = Math.min(count || 100, MAX_OHLCV_BARS);
   let data;
@@ -121,6 +132,7 @@ export async function getIndicator({ entity_id }) {
 
   if (data?.error) throw new Error(data.error);
 
+  // Filter out encoded blobs from protected/encrypted indicators — their inputs are opaque base64
   let inputs = data?.inputs;
   if (Array.isArray(inputs)) {
     inputs = inputs.filter(inp => {
@@ -132,6 +144,7 @@ export async function getIndicator({ entity_id }) {
   return { success: true, entity_id, visible: data?.visible, inputs };
 }
 
+/** Finds the first strategy study on the chart and extracts performance metrics via reportData() or performance(). */
 export async function getStrategyResults() {
   const results = await evaluate(`
     (function() {
@@ -242,6 +255,7 @@ export async function getEquity() {
   return { success: true, data_points: equity?.data?.length || 0, source: equity?.source, data: equity?.data || [], equity_summary: equity?.equity_summary, note: equity?.note, error: equity?.error };
 }
 
+/** Real-time quote from the last bar + optional bid/ask from DOM elements. Falls back to header price. */
 export async function getQuote({ symbol } = {}) {
   const data = await evaluate(`
     (function() {
@@ -277,6 +291,7 @@ export async function getQuote({ symbol } = {}) {
   return { success: true, ...data };
 }
 
+/** Scrapes DOM/order book from UI elements. Bid/ask classification is heuristic — falls back to position-based split. */
 export async function getDepth() {
   const data = await evaluate(`
     (function() {
@@ -321,6 +336,7 @@ export async function getDepth() {
   return { success: true, bid_levels: data.bids?.length || 0, ask_levels: data.asks?.length || 0, spread: data.spread, bids: data.bids || [], asks: data.asks || [], raw_values: data.raw_values, note: data.note };
 }
 
+/** Reads current numeric values from all visible indicators via the Data Window view model. */
 export async function getStudyValues() {
   const data = await evaluate(`
     (function() {
@@ -357,6 +373,7 @@ export async function getStudyValues() {
   return { success: true, study_count: data?.length || 0, studies: data || [] };
 }
 
+/** Extracts horizontal price levels drawn by Pine line.new(). Deduplicates by price and sorts high→low. */
 export async function getPineLines({ study_filter, verbose } = {}) {
   const filter = study_filter || '';
   const raw = await evaluate(buildGraphicsJS('dwglines', 'lines', filter));
@@ -381,6 +398,7 @@ export async function getPineLines({ study_filter, verbose } = {}) {
   return { success: true, study_count: studies.length, studies };
 }
 
+/** Extracts text annotations from Pine label.new(). Capped at 50 per study to avoid context bloat. */
 export async function getPineLabels({ study_filter, max_labels, verbose } = {}) {
   const filter = study_filter || '';
   const raw = await evaluate(buildGraphicsJS('dwglabels', 'labels', filter));
@@ -401,6 +419,7 @@ export async function getPineLabels({ study_filter, max_labels, verbose } = {}) 
   return { success: true, study_count: studies.length, studies };
 }
 
+/** Extracts table data from Pine table.new() cells, grouped by table ID and formatted as pipe-delimited rows. */
 export async function getPineTables({ study_filter } = {}) {
   const filter = study_filter || '';
   const raw = await evaluate(buildGraphicsJS('dwgtablecells', 'tableCells', filter));
@@ -429,6 +448,7 @@ export async function getPineTables({ study_filter } = {}) {
   return { success: true, study_count: studies.length, studies };
 }
 
+/** Extracts price zones from Pine box.new(). Deduplicates by {high, low} and sorts high→low. */
 export async function getPineBoxes({ study_filter, verbose } = {}) {
   const filter = study_filter || '';
   const raw = await evaluate(buildGraphicsJS('dwgboxes', 'boxes', filter));

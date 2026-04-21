@@ -1,5 +1,6 @@
 /**
- * Core chart control logic.
+ * Core chart control — symbol switching, timeframe changes, indicator management,
+ * visible range/scroll, and symbol search via TradingView's internal chart API.
  */
 import { evaluate, evaluateAsync } from '../connection.js';
 import { waitForChartReady } from '../wait.js';
@@ -77,6 +78,7 @@ export async function manageIndicator({ action, indicator, entity_id, inputs: in
 
   if (action === 'add') {
     const inputArr = inputs ? Object.entries(inputs).map(([k, v]) => ({ id: k, value: v })) : [];
+    // Snapshot study IDs before/after to detect the newly created entity
     const before = await evaluate(`${CHART_API}.getAllStudies().map(function(s) { return s.id; })`);
     await evaluate(`
       (function() {
@@ -141,12 +143,14 @@ export async function setVisibleRange({ from, to }) {
   return { success: true, requested: { from, to }, actual: actual || { from: 0, to: 0 } };
 }
 
+/** Centers the chart on a specific date by computing a ±25 bar window around the target timestamp. */
 export async function scrollToDate({ date }) {
   let timestamp;
   if (/^\d+$/.test(date)) timestamp = Number(date);
   else timestamp = Math.floor(new Date(date).getTime() / 1000);
   if (isNaN(timestamp)) throw new Error(`Could not parse date: ${date}. Use ISO format (2024-01-15) or unix timestamp.`);
 
+  // Calculate seconds-per-bar to size the visible window proportionally to the timeframe
   const resolution = await evaluate(`${CHART_API}.resolution()`);
   let secsPerBar = 60;
   const res = String(resolution);

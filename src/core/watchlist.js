@@ -1,6 +1,7 @@
 /**
- * Core watchlist logic.
- * Uses TradingView's internal widget API with DOM fallback.
+ * Core watchlist — reads symbols and prices with three fallback strategies:
+ * 1) data-symbol-full attributes, 2) adjacent cell extraction, 3) text pattern matching.
+ * Also supports adding symbols via UI automation.
  */
 import { evaluate, evaluateAsync, getClient } from '../connection.js';
 

@@ -1,3 +1,7 @@
+/**
+ * MCP server entry point — registers all 70+ tool groups and starts stdio transport.
+ * Architecture: Claude ↔ MCP (stdio) ↔ this server ↔ CDP (localhost:9222) ↔ TradingView Desktop
+ */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { registerHealthTools } from './tools/health.js';

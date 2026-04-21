@@ -1,6 +1,8 @@
 /**
- * Core streaming logic — real-time JSONL output from TradingView.
- * Uses efficient poll + dedup: only emits when data changes.
+ * Core streaming — real-time JSONL output from TradingView via poll + dedup.
+ * Each stream type (quote, bars, values, lines, labels, tables, panes) uses the same
+ * pollLoop() pattern: fetch data, JSON-hash for change detection, emit to stdout only on diff.
+ * Writes directly to stdout for pipe-friendliness (e.g., `tv stream quote | jq`).
  */
 import { evaluate } from '../connection.js';
 

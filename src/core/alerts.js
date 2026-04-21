@@ -1,5 +1,7 @@
 /**
- * Core alert logic.
+ * Core alert management — create price alerts via DOM dialog automation,
+ * list alerts via pricealerts REST API, delete all alerts via context menu.
+ * Note: Individual alert deletion is not yet implemented (REST API only supports bulk).
  */
 import { evaluate, evaluateAsync, getClient } from '../connection.js';
 

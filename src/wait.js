@@ -1,3 +1,7 @@
+/**
+ * Chart readiness polling — waits for loading spinners to disappear and bar count
+ * to stabilize before proceeding with chart operations.
+ */
 import { evaluate } from './connection.js';
 
 const DEFAULT_TIMEOUT = 10000;
@@ -60,6 +64,7 @@ export async function waitForChartReady(expectedSymbol = null, expectedTf = null
     }
     lastBarCount = state.barCount;
 
+    // Two consecutive stable reads required — prevents false positives during incremental data loading
     if (stableCount >= 2) {
       return true;
     }
@@ -67,6 +72,6 @@ export async function waitForChartReady(expectedSymbol = null, expectedTf = null
     await new Promise(r => setTimeout(r, POLL_INTERVAL));
   }
 
-  // Timeout — return true anyway, caller should verify
+  // Timeout — return false so callers can check, but most chart ops work even before full readiness
   return false;
 }
