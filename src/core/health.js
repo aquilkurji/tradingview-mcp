@@ -1,5 +1,6 @@
 /**
- * Core health/discovery/launch logic.
+ * Core health/discovery/launch — verifies CDP connection, discovers available TradingView
+ * internal APIs, snapshots UI state, and auto-launches TradingView Desktop with CDP enabled.
  */
 import { getClient, getTargetInfo, evaluate } from '../connection.js';
 import { existsSync } from 'fs';
@@ -88,6 +89,7 @@ export async function discover() {
   return { success: true, apis_available: available, apis_total: total, apis: paths };
 }
 
+/** Snapshots all visible UI elements — panels, buttons by region, key Pine editor buttons. Fragile: relies on CSS class patterns. */
 export async function uiState() {
   const state = await evaluate(`
     (function() {
@@ -159,6 +161,7 @@ export async function uiState() {
   return { success: true, ...state };
 }
 
+/** Auto-detects TradingView Desktop binary on macOS/Windows/Linux and spawns with --remote-debugging-port. */
 export async function launch({ port, kill_existing } = {}) {
   const cdpPort = port || 9222;
   const killFirst = kill_existing !== false;

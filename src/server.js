@@ -1,3 +1,7 @@
+/**
+ * MCP server entry point — registers all 70+ tool groups and starts stdio transport.
+ * Architecture: Claude ↔ MCP (stdio) ↔ this server ↔ CDP (localhost:9222) ↔ TradingView Desktop
+ */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { registerHealthTools } from './tools/health.js';
@@ -14,6 +18,7 @@ import { registerWatchlistTools } from './tools/watchlist.js';
 import { registerUiTools } from './tools/ui.js';
 import { registerPaneTools } from './tools/pane.js';
 import { registerTabTools } from './tools/tab.js';
+import { registerWildcardTools } from './tools/wildcards.js';
 
 const server = new McpServer(
   {
@@ -60,6 +65,16 @@ Launch: tv_launch → auto-detect and start TradingView with CDP on any platform
 Panes: pane_list, pane_set_layout (s, 2h, 2v, 4, 6, 8), pane_focus, pane_set_symbol
 Tabs: tab_list, tab_new, tab_close, tab_switch
 
+Natural language: chart_do → "switch to ES1! 5min heikinashi", "add RSI and MACD", "zoom to last week"
+Chart diffing: chart_diff_snapshot → chart_diff_compare → see what changed
+Hot reload: hot_reload_start → watch .pine file, auto-compile on save
+Voice: voice_command → process speech transcription into chart actions
+Strategy DNA: strategy_dna_generate → compact fingerprint, strategy_dna_compare → similarity
+Regime: market_regime_detect → trending_up/down, range_bound, volatile, quiet
+Annotated replay: replay_annotate_start → replay_annotate_step → replay_annotate_trade (with reasoning) → replay_annotate_stop
+Trade chat: trade_journal_query → ask about trades, search journal, review reasoning
+Analytics: analytics_report → tool usage stats, common workflows, optimization tips
+
 CONTEXT MANAGEMENT:
 - ALWAYS use summary=true on data_get_ohlcv
 - ALWAYS use study_filter on pine tools when you know which indicator you want
@@ -84,6 +99,7 @@ registerWatchlistTools(server);
 registerUiTools(server);
 registerPaneTools(server);
 registerTabTools(server);
+registerWildcardTools(server);
 
 // Startup notice (stderr so it doesn't interfere with MCP stdio protocol)
 process.stderr.write('⚠  tradingview-mcp  |  Unofficial tool. Not affiliated with TradingView Inc. or Anthropic.\n');

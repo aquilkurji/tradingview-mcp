@@ -1,5 +1,6 @@
 /**
- * Core indicator settings logic.
+ * Core indicator settings — modify study inputs (length, source, etc.) and toggle visibility
+ * by entity ID. Use chart_get_state to discover entity IDs first.
  */
 import { evaluate } from '../connection.js';
 

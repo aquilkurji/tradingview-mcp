@@ -1,5 +1,6 @@
 /**
- * Core drawing logic.
+ * Core drawing — creates/removes chart drawings (horizontal lines, trend lines,
+ * rectangles, text) via the chart API. Uses before/after ID diffing to identify new shapes.
  */
 import { evaluate, getChartApi } from '../connection.js';
 

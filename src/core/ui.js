@@ -1,5 +1,6 @@
 /**
- * Core UI automation logic.
+ * Core UI automation — click elements by aria-label/data-name/text/class, open panels,
+ * keyboard input, mouse events, and element search. Uses CDP Input/DOM domains directly.
  */
 import { evaluate, evaluateAsync, getClient } from '../connection.js';
 

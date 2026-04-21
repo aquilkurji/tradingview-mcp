@@ -6,10 +6,13 @@
 import { evaluate, evaluateAsync, getClient } from '../connection.js';
 
 // ── Monaco finder (injected into TV page) ──
+// Traverses React fiber tree to find the Monaco editor instance inside TradingView's Pine editor.
+// Fragile: depends on React internals (__reactFiber$) and TV's component hierarchy.
 const FIND_MONACO = `
   (function findMonacoEditor() {
     var container = document.querySelector('.monaco-editor.pine-editor-monaco');
     if (!container) return null;
+    // Walk up DOM to find the React fiber root, then walk down fiber tree to find monacoEnv
     var el = container;
     var fiberKey;
     for (var i = 0; i < 20; i++) {
@@ -73,8 +76,9 @@ export async function ensurePineEditorOpen() {
   return false;
 }
 
-// ── Pure / offline functions ──
+// ── Pure / offline functions (no TradingView connection needed) ──
 
+/** Static analysis for common Pine Script bugs: array bounds, empty array access, missing strategy() declaration, old versions. */
 export function analyze({ source }) {
   const lines = source.split('\n');
   const diagnostics = [];
@@ -183,6 +187,7 @@ export function analyze({ source }) {
   };
 }
 
+/** Server-side compilation via TradingView's pine-facade API. Works without an open chart. */
 export async function check({ source }) {
   const formData = new URLSearchParams();
   formData.append('source', source);
@@ -426,6 +431,7 @@ export async function getConsole() {
   return { success: true, entries: entries || [], entry_count: entries?.length || 0 };
 }
 
+/** Compile with auto-detection: finds the right button (Save+Add, Add, Update, or keyboard fallback), then checks for errors. */
 export async function smartCompile() {
   const editorReady = await ensurePineEditorOpen();
   if (!editorReady) throw new Error('Could not open Pine Editor.');
@@ -534,6 +540,7 @@ export async function newScript({ type }) {
   return { success: true, type, action: 'new_script_created', template: typeMap[type] };
 }
 
+/** Fetches a saved script from pine-facade by name (exact match, then substring), injects into editor. */
 export async function openScript({ name }) {
   const editorReady = await ensurePineEditorOpen();
   if (!editorReady) throw new Error('Could not open Pine Editor.');

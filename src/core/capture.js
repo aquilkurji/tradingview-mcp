@@ -1,5 +1,6 @@
 /**
- * Core screenshot/capture logic.
+ * Core screenshot capture — takes full page, chart region, or strategy tester screenshots.
+ * Tries TradingView's internal API first (cleaner output), falls back to CDP Page.captureScreenshot.
  */
 import { getClient, evaluate, getChartCollection } from '../connection.js';
 import { writeFileSync, mkdirSync } from 'fs';

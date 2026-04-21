@@ -1,5 +1,6 @@
 /**
- * Core batch execution logic.
+ * Core batch execution — runs actions (screenshot, get_ohlcv, get_strategy_results)
+ * across multiple symbols and timeframes sequentially with configurable delay.
  */
 import { evaluate, evaluateAsync, getClient, getChartApi, getChartCollection } from '../connection.js';
 import { waitForChartReady } from '../wait.js';

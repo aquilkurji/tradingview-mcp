@@ -1,8 +1,10 @@
 /**
- * Core replay mode logic.
+ * Core replay mode — enter/exit historical replay, step through bars, execute paper trades,
+ * and track position/P&L. Uses TradingView's internal replay API.
  */
 import { evaluate, getReplayApi } from '../connection.js';
 
+/** Unwraps TradingView's reactive value wrappers — many internal properties are WatchedValue objects. */
 function wv(path) {
   return `(function(){ var v = ${path}; return (v && typeof v === 'object' && typeof v.value === 'function') ? v.value() : v; })()`;
 }
